@@ -4,12 +4,13 @@ import { LabeledButton } from '../models/pixijs/labeled-button.model';
 import { GameService } from '../services/game.service';
 import { TranslationService } from '../services/translation.service';
 import { Popup } from './popup';
+import { uiColors } from '../style-constants';
 
 const POPUP_HEIGHT = 661;
 const BUTTON_SLOT_HEIGHT = 52;
 const BUTTON_INDEX_OFFSET = 0.5;
 const BUTTON_DISABLED_ALPHA = 0.7;
-const RESET_ARMED_COLOR = 0xff5555;
+const RESET_ARMED_COLOR = 0xff8a95;
 
 /** Browsers only; the native apps run full screen anyway and iPhone Safari has no Fullscreen API. */
 function canToggleFullscreen(): boolean {
@@ -203,7 +204,7 @@ export class SettingsPopup extends Popup {
     this.resetButton.label.text = this.translation.getTranslation(
       this.resetArmed ? 'settings.resetConfirm' : 'settings.reset',
     );
-    this.resetButton.label.style.fill = this.resetArmed ? RESET_ARMED_COLOR : 0x000000;
+    this.resetButton.label.style.fill = this.resetArmed ? RESET_ARMED_COLOR : uiColors.white;
     this.backButton.label.text = this.translation.getTranslation('common.back');
     Popup.fitLabel(this.soundButton);
     Popup.fitLabel(this.musicButton);

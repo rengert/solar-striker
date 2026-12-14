@@ -1,5 +1,5 @@
 import { ButtonContainer } from '@pixi/ui';
-import { Container, Sprite, Text, Texture } from 'pixi.js';
+import { Container, Graphics, Sprite, Text, Texture } from 'pixi.js';
 import { LabeledButton } from '../models/pixijs/labeled-button.model';
 import { PlayerShipClass, PlayerShipDefinition } from '../models/player-ship-class.model';
 import {
@@ -10,6 +10,7 @@ import {
 import { GameService } from '../services/game.service';
 import { TranslationService } from '../services/translation.service';
 import { BUTTON_SIZE, Popup } from './popup';
+import { uiColors } from '../style-constants';
 
 const POPUP_HEIGHT = 500;
 const HALF = 0.5;
@@ -34,8 +35,8 @@ const SHIP_CARD_PADDING = 4;
 const SHIP_CARD_TITLE_Y = 9;
 const SHIP_CARD_STATS_Y = 21;
 const SHIP_STATUS_Y = 32;
-const SHIP_CARD_COLOR = 0xe8dcc8;
-const SHIP_CARD_ALPHA = 0.6;
+const SHIP_CARD_COLOR = uiColors.tile;
+const SHIP_CARD_ALPHA = 0.9;
 const SHIP_DESC_Y = SHIP_CARD_Y + SHIP_CARD_ROWS * SHIP_CARD_ROW_STEP + NODE_PADDING;
 const SHIP_ACTION_BUTTON_Y = SHIP_DESC_Y + NODE_PADDING + NODE_PADDING;
 
@@ -54,13 +55,13 @@ const BRANCH_TITLE_GAP = 14;
 const NODE_TOP = TREE_TOP + BRANCH_TITLE_GAP;
 const NODE_LEVEL_Y = 24;
 const CONNECTOR_WIDTH = 3;
-const NODE_COLOR = 0xe8dcc8;
-const NODE_SELECTED_COLOR = 0xffe08a;
-const NODE_MAXED_COLOR = 0xb9e4a6;
+const NODE_COLOR = uiColors.tile;
+const NODE_SELECTED_COLOR = uiColors.tileSelected;
+const NODE_MAXED_COLOR = uiColors.tileDone;
 const LOCKED_ALPHA = 0.4;
-const NODE_ALPHA = 0.8;
+const NODE_ALPHA = 0.9;
 const DISABLED_BUTTON_ALPHA = 0.5;
-const TEXT_COLOR = 0x3c2f1e;
+const TEXT_COLOR = uiColors.text;
 const TREE_ROWS = 3;
 const DETAIL_TOP = NODE_TOP + TREE_ROWS * NODE_ROW_STEP;
 const DETAIL_LINE_STEP = 14;
@@ -75,9 +76,21 @@ const TEXT_FONT_SIZE = 10;
 const DETAIL_TITLE_FONT_SIZE = 12;
 const BACK_BUTTON_Y = DETAIL_BUTTON_Y + BUTTON_SIZE.height + NODE_PADDING + NODE_PADDING;
 
+const TILE_RADIUS = 6;
+const TILE_EDGE_ALPHA = 0.35;
+
+/** Rounded white tile with a light rim; tinted per state (normal, selected, maxed). */
+function createTile(width: number, height: number): Graphics {
+  return new Graphics()
+    .roundRect(0, 0, width, height, TILE_RADIUS)
+    .fill(uiColors.white)
+    .roundRect(0, 0, width, height, TILE_RADIUS)
+    .stroke({ color: uiColors.white, width: 1, alpha: TILE_EDGE_ALPHA });
+}
+
 interface TreeNode {
   definition: ShipUpgradeDefinition;
-  background: Sprite;
+  background: Graphics;
   levelText: Text;
   container: Container;
 }
@@ -91,7 +104,7 @@ interface UpgradeDetail {
 
 interface ShipCard {
   definition: PlayerShipDefinition;
-  background: Sprite;
+  background: Graphics;
   status: Text;
 }
 
@@ -148,7 +161,7 @@ export class HangarPopup extends Popup {
           const y = NODE_TOP + row * NODE_ROW_STEP;
           if (row > 0) {
             const connector = new Sprite(Texture.WHITE);
-            connector.tint = TEXT_COLOR;
+            connector.tint = uiColors.accent;
             connector.width = CONNECTOR_WIDTH;
             connector.height = NODE_ROW_STEP - NODE_HEIGHT;
             connector.x = centerX - CONNECTOR_WIDTH * HALF;
@@ -165,9 +178,7 @@ export class HangarPopup extends Popup {
     container.x = centerX - NODE_WIDTH * HALF;
     container.y = y;
 
-    const background = new Sprite(Texture.WHITE);
-    background.width = NODE_WIDTH;
-    background.height = NODE_HEIGHT;
+    const background = createTile(NODE_WIDTH, NODE_HEIGHT);
     container.addChild(background);
 
     const title = this.createFittedText(
@@ -246,7 +257,7 @@ export class HangarPopup extends Popup {
       style: {
         fontFamily: 'DefaultFont',
         fontSize: 11,
-        fill: 0x3c2f1e,
+        fill: uiColors.accent,
       },
     });
     sectionTitle.anchor.set(HALF, HALF);
@@ -272,9 +283,7 @@ export class HangarPopup extends Popup {
     const cardContainer = new Container();
     cardContainer.position.set(position.x, position.y);
 
-    const bg = new Sprite(Texture.WHITE);
-    bg.width = SHIP_CARD_WIDTH;
-    bg.height = SHIP_CARD_HEIGHT;
+    const bg = createTile(SHIP_CARD_WIDTH, SHIP_CARD_HEIGHT);
     bg.alpha = SHIP_CARD_ALPHA;
     cardContainer.addChild(bg);
 

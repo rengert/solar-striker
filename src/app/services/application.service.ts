@@ -45,7 +45,6 @@ export class ApplicationService {
   }
 
   async init(elementRef: ElementRef): Promise<void> {
-    Assets.add({ alias: 'popup', src: 'assets/ui/navigation-popup.png' });
     Assets.add({
       alias: 'background',
       src: 'assets/game/desert-background-looped.png',
@@ -53,14 +52,12 @@ export class ApplicationService {
     Assets.add({ alias: 'clouds', src: 'assets/game/clouds-transparent.png' });
     Assets.add({ alias: 'ship', src: 'assets/game/ship/ship_blue.json' });
 
-    Assets.add({ alias: 'button', src: 'assets/ui/yellow_button00.png' });
-
     for (const alias in assets) {
       Assets.add({ alias, src: assets[alias] });
     }
 
     // downloads need no renderer, so they overlap with creating the WebGL context
-    const loading = Assets.load(['background', 'popup', 'clouds', 'button', ...Object.keys(assets)]);
+    const loading = Assets.load(['background', 'clouds', ...Object.keys(assets)]);
     this.app = new Application();
     await this.app.init({
       resizeTo: document.body,

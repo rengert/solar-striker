@@ -6,12 +6,13 @@ import { GameService } from '../services/game.service';
 import { StorageService } from '../services/storage.service';
 import { TranslationService } from '../services/translation.service';
 import { Popup } from './popup';
+import { uiColors } from '../style-constants';
 
 const POPUP_HEIGHT = 380;
 const CLOSE_BUTTON_INDEX = 5;
-const TEXT_COLOR = 0x3c2f1e;
-const MUTED_COLOR = 0x8a8070;
-const HIGHLIGHT_COLOR = 0x1a8fd6;
+const TEXT_COLOR = uiColors.text;
+const MUTED_COLOR = uiColors.muted;
+const HIGHLIGHT_COLOR = uiColors.accent;
 const VISIBLE_ROWS = 8;
 const ROW_START_Y = 0;
 const ROW_STEP = 21;

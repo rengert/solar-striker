@@ -4,6 +4,7 @@ import { GameService } from '../services/game.service';
 import { TranslationService } from '../services/translation.service';
 import { version } from '../version';
 import { BUTTON_SIZE, Popup } from './popup';
+import { uiColors } from '../style-constants';
 
 // eslint-disable-next-line no-magic-numbers
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
@@ -15,7 +16,7 @@ const BASE_BUTTON_COUNT = 9;
 const EVENT_LABEL_HEIGHT = 20;
 const EVENT_LABEL_OFFSET = 10;
 const RANK_LABEL_HEIGHT = 20;
-const RANK_LABEL_COLOR = 0x1a5fa0;
+const RANK_LABEL_COLOR = uiColors.accent;
 const RANK_LABEL_MAX_WIDTH = 230;
 
 export function getDailySurpriseIcon(now: Date = new Date()): string {
@@ -52,6 +53,7 @@ export class NavigationPopup extends Popup {
           translation.getTranslation('navigation.continue', { level: savedStage }),
           () => gameService.continueFromCheckpoint(this),
           0,
+          true,
         ),
       );
       buttons.push(
@@ -62,7 +64,7 @@ export class NavigationPopup extends Popup {
         ),
       );
     } else {
-      buttons.push(this.addButton(translation.getTranslation('navigation.start'), () => gameService.start(this), 0));
+      buttons.push(this.addButton(translation.getTranslation('navigation.start'), () => gameService.start(this), 0, true));
     }
 
     buttons.push(

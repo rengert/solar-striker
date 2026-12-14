@@ -1,9 +1,9 @@
 import { inject, Injectable, OnDestroy } from '@angular/core';
 import { Haptics, ImpactStyle } from '@capacitor/haptics';
-import { BitmapFontManager, BitmapText, Container, FederatedPointerEvent, Graphics, Rectangle, Text, TextStyle, Ticker } from 'pixi.js';
+import { BitmapFontManager, BitmapText, Container, FederatedPointerEvent, FillGradient, Graphics, Rectangle, Text, TextStyle, Ticker } from 'pixi.js';
 import { gsap } from 'gsap/gsap-core';
 import { RadioLine, SPEAKER_COLORS } from '../models/story.model';
-import { energyLabelStyle, fontAwesomeStyle, icons } from '../style-constants';
+import { energyLabelStyle, fontAwesomeStyle, icons, uiColors } from '../style-constants';
 import { GameShipService } from './game-ship.service';
 import { TranslationService } from './translation.service';
 import { UpdatableService } from './updatable.service';
@@ -36,6 +36,17 @@ const LOW_HEALTH_THRESHOLD = 30; // percent
 const PULSE_DURATION = 0.6;
 const PULSE_SCALE = 1.15;
 const MIN_HEALTH_DELTA = 0.05;
+// HUD frame: dark glass behind the counters and the pause button, framed energy bar
+const ENERGY_BAR_WIDTH = 100;
+const ENERGY_BAR_HEIGHT = 7;
+const ENERGY_TRACK_PADDING = 2;
+const HUD_GLASS_ALPHA = 0.45;
+const HUD_EDGE_ALPHA = 0.5;
+const HUD_PANEL_PADDING = 6;
+const HUD_PANEL_RADIUS = 10;
+// room for the combo label left of the counters
+const HUD_COMBO_ROOM = 30;
+const PAUSE_BACKING_RADIUS = 20;
 // Achievement banner constants
 const ACHIEVEMENT_BANNER_WIDTH = 220;
 const ACHIEVEMENT_BANNER_HEIGHT = 44;
@@ -156,6 +167,7 @@ export class GameScreenService extends UpdatableService implements OnDestroy {
 
   private lifesLabel: Graphics | undefined;
   private pauseButton?: Text;
+  private readonly pauseBacking = new Graphics();
 
   /** Pending announcement timeouts and their associated Text nodes, cleared on destroy. */
   private readonly pendingAnnouncements: Array<{ handle: ReturnType<typeof setTimeout>; text: Text }> = [];
@@ -203,6 +215,7 @@ export class GameScreenService extends UpdatableService implements OnDestroy {
     if (this.pauseButton) {
       this.pauseButton.visible = visible;
     }
+    this.pauseBacking.visible = visible;
   }
 
   private set lifes(value: number) {
@@ -253,15 +266,30 @@ export class GameScreenService extends UpdatableService implements OnDestroy {
 
     this.points.x = this.application.screen.width - this.points.width - HEADER_SIDE_PADDING;
     this.points.y = HEADER_TOP_PADDING + HEADER_LINE_SPACING * DOUBLE;
+    this.addHudPanel();
     this.addToStage(this.points);
 
     const energyBarContainer = new Container();
-    this.lifesLabel = new Graphics();
-    // eslint-disable-next-line no-magic-numbers
-    this.lifesLabel.fill(0xff0000);
-    // eslint-disable-next-line no-magic-numbers
-    this.lifesLabel.rect(0, 0, 100, 5);
-    this.lifesLabel.fill();
+    const track = new Graphics()
+      .roundRect(
+        HEADER_SIDE_PADDING - ENERGY_TRACK_PADDING,
+        HEADER_TOP_PADDING + HEADER_LINE_SPACING * TRIPPLE - ENERGY_TRACK_PADDING,
+        ENERGY_BAR_WIDTH + ENERGY_TRACK_PADDING * DOUBLE,
+        ENERGY_BAR_HEIGHT + ENERGY_TRACK_PADDING * DOUBLE,
+        ENERGY_BAR_HEIGHT,
+      )
+      .fill({ color: uiColors.backdrop, alpha: HUD_GLASS_ALPHA })
+      .stroke({ color: uiColors.accent, width: 1, alpha: HUD_EDGE_ALPHA });
+    energyBarContainer.addChild(track);
+    this.lifesLabel = new Graphics()
+      .roundRect(0, 0, ENERGY_BAR_WIDTH, ENERGY_BAR_HEIGHT, ENERGY_BAR_HEIGHT / DOUBLE)
+      .fill(new FillGradient({
+        type: 'linear',
+        start: { x: 0, y: 0 },
+        end: { x: 1, y: 0 },
+        colorStops: [{ offset: 0, color: uiColors.accent }, { offset: 1, color: uiColors.success }],
+        textureSpace: 'local',
+      }));
     // ensure scale is reset and origin at left so scale.x shrinks from left to right
     this.lifesLabel.scale.set(1, 1);
     this.lifesLabel.x = HEADER_SIDE_PADDING;
@@ -272,8 +300,7 @@ export class GameScreenService extends UpdatableService implements OnDestroy {
     // eslint-disable-next-line no-magic-numbers
     this.damageOverlay.fill(0xff0000);
     // same size as health bar
-    // eslint-disable-next-line no-magic-numbers
-    this.damageOverlay.rect(0, 0, 100, 5);
+    this.damageOverlay.roundRect(0, 0, ENERGY_BAR_WIDTH, ENERGY_BAR_HEIGHT, ENERGY_BAR_HEIGHT / DOUBLE);
     this.damageOverlay.fill();
     this.damageOverlay.alpha = 0;
     this.damageOverlay.x = this.lifesLabel.x;
@@ -314,6 +341,17 @@ export class GameScreenService extends UpdatableService implements OnDestroy {
     this.pauseButton.x = HEADER_SIDE_PADDING;
     this.pauseButton.y = HEADER_TOP_PADDING;
     this.pauseButton.visible = false;
+    this.pauseBacking
+      .circle(
+        this.pauseButton.x + this.pauseButton.width / DOUBLE,
+        this.pauseButton.y + this.pauseButton.height / DOUBLE,
+        PAUSE_BACKING_RADIUS,
+      )
+      .fill({ color: uiColors.backdrop, alpha: HUD_GLASS_ALPHA })
+      .stroke({ color: uiColors.accent, width: 1.5, alpha: HUD_EDGE_ALPHA });
+    this.pauseBacking.visible = false;
+    this.pauseBacking.eventMode = 'none';
+    this.addToStage(this.pauseBacking);
     this.pauseButton.eventMode = 'static';
     this.pauseButton.hitArea = new Rectangle(0, 0, PAUSE_BUTTON_HIT_AREA_SIZE, PAUSE_BUTTON_HIT_AREA_SIZE);
     this.pauseButton.cursor = 'pointer';
@@ -335,6 +373,20 @@ export class GameScreenService extends UpdatableService implements OnDestroy {
       }
     }
     this.lifes = this.#ship.instance.energy;
+  }
+
+  /** Dark glass behind the coin, level and kill counters, so they stay readable over bright landscapes. */
+  private addHudPanel(): void {
+    const right = this.application.screen.width - HEADER_SIDE_PADDING + HUD_PANEL_PADDING;
+    const left = this.points.x - HUD_COMBO_ROOM - HUD_PANEL_PADDING;
+    const top = HEADER_TOP_PADDING - HUD_PANEL_PADDING;
+    const bottom = this.points.y + this.points.height + HUD_PANEL_PADDING;
+    const panel = new Graphics()
+      .roundRect(left, top, right - left, bottom - top, HUD_PANEL_RADIUS)
+      .fill({ color: uiColors.backdrop, alpha: HUD_GLASS_ALPHA })
+      .stroke({ color: uiColors.accent, width: 1, alpha: HUD_EDGE_ALPHA });
+    panel.eventMode = 'none';
+    this.addToStage(panel);
   }
 
   // zeigt kurz einen roten Flash über der Gesundheitsleiste
