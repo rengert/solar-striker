@@ -1,6 +1,6 @@
 import { ButtonContainer } from '@pixi/ui';
 import gsap from 'gsap/gsap-core';
-import { Container, FillGradient, Graphics, Sprite, Text, Texture } from 'pixi.js';
+import { Container, FillGradient, Graphics, GraphicsContext, Sprite, Text, Texture } from 'pixi.js';
 import { LabeledButton } from '../models/pixijs/labeled-button.model';
 import { uiColors } from '../style-constants';
 
@@ -36,12 +36,12 @@ function createVerticalGradient(top: number, bottom: number): FillGradient {
 }
 
 /** Dark glass panel: glow, gradient body, header band with accent line and gold corner brackets. */
-function drawPanel(height: number): Graphics {
+function drawPanel(height: number): GraphicsContext {
   const x = -PANEL_WIDTH / 2;
   const y = PANEL_TOP;
   const right = x + PANEL_WIDTH;
   const bottom = y + height;
-  const g = new Graphics();
+  const g = new GraphicsContext();
   g.roundRect(x - 4, y - 4, PANEL_WIDTH + 8, height + 8, PANEL_RADIUS + 4).stroke({ color: uiColors.accent, width: 6, alpha: 0.12 });
   g.roundRect(x, y, PANEL_WIDTH, height, PANEL_RADIUS).fill({ fill: createVerticalGradient(uiColors.panelTop, uiColors.panelBottom), alpha: 0.94 });
   g.roundRect(x, y, PANEL_WIDTH, HEADER_HEIGHT, PANEL_RADIUS).fill(uiColors.header);
@@ -62,9 +62,9 @@ function drawPanel(height: number): Graphics {
 }
 
 /** Button face in the native button size; addButton stretches it to BUTTON_SIZE like the old texture. */
-function drawButton(primary: boolean): Graphics {
+function drawButton(primary: boolean): GraphicsContext {
   const { width, height } = BUTTON_TEXTURE;
-  const g = new Graphics();
+  const g = new GraphicsContext();
   g.roundRect(0, 0, width, height, BUTTON_RADIUS).fill(
     createVerticalGradient(primary ? uiColors.primaryTop : uiColors.buttonTop, primary ? uiColors.primaryBottom : uiColors.buttonBottom),
   );
@@ -73,11 +73,23 @@ function drawButton(primary: boolean): Graphics {
   return g;
 }
 
-function drawButtonGlow(): Graphics {
+function drawButtonGlow(): GraphicsContext {
   const { width, height } = BUTTON_TEXTURE;
-  return new Graphics().roundRect(-3, -3, width + 6, height + 6, BUTTON_RADIUS + 3).stroke({ color: 0xffffff, width: 3, alpha: 0.7 });
+  return new GraphicsContext().roundRect(-3, -3, width + 6, height + 6, BUTTON_RADIUS + 3).stroke({ color: 0xffffff, width: 3, alpha: 0.7 });
 }
 /* eslint-enable no-magic-numbers */
+
+// popups are rebuilt on every open but never destroyed: sharing the drawn contexts keeps GPU buffers and gradients from piling up
+const sharedContexts = new Map<string, GraphicsContext>();
+
+function createShared(key: string, draw: () => GraphicsContext): Graphics {
+  let context = sharedContexts.get(key);
+  if (!context) {
+    context = draw();
+    sharedContexts.set(key, context);
+  }
+  return new Graphics(context);
+}
 
 export abstract class Popup extends Container {
   private readonly container: Container;
@@ -100,7 +112,7 @@ export abstract class Popup extends Container {
     this.container = new Container();
     this.addChild(this.container);
     this.panelHeight = height;
-    this.container.addChild(drawPanel(height));
+    this.container.addChild(createShared(`panel-${height}`, () => drawPanel(height)));
 
     this.addTitle(title);
   }
@@ -164,9 +176,9 @@ export abstract class Popup extends Container {
   protected addButton(textContent: string, callback: () => void, index: number, primary = false): LabeledButton {
     const size = BUTTON_SIZE;
     const face = new Container();
-    const glow = face.addChild(drawButtonGlow());
+    const glow = face.addChild(createShared('button-glow', drawButtonGlow));
     glow.visible = false;
-    face.addChild(drawButton(primary));
+    face.addChild(createShared(`button-${primary}`, () => drawButton(primary)));
     const button = new ButtonContainer(face);
     // scale, not width/height: the glow and stroke would otherwise count into the measured size
     button.scale.set(size.width / BUTTON_TEXTURE.width, size.height / BUTTON_TEXTURE.height);
@@ -199,7 +211,11 @@ export abstract class Popup extends Container {
     button.onHover.connect(() => (glow.visible = true));
     button.onOut.connect(() => (glow.visible = false));
     button.onDown.connect(() => (face.alpha = PRESSED_ALPHA));
-    button.onUp.connect(() => (face.alpha = 1));
+    // touch fires no out event, so the glow also ends with the tap
+    button.onUp.connect(() => {
+      face.alpha = 1;
+      glow.visible = false;
+    });
     button.onUpOut.connect(() => (face.alpha = 1));
     this.container.addChild(button);
     return { button, label };
