@@ -3,6 +3,7 @@ import { getChapterTitle, STAGES_PER_CHAPTER, STORY_CHAPTERS } from '../models/s
 import { GameService } from '../services/game.service';
 import { TranslationService } from '../services/translation.service';
 import { Popup } from './popup';
+import { uiColors } from '../style-constants';
 
 const POPUP_HEIGHT = 433;
 const PROGRESS_Y = -66;
@@ -15,7 +16,7 @@ const ROW_SIZE = 11;
 const PROGRESS_SIZE = 12;
 const ALIGN_LEFT = 0;
 const ALIGN_RIGHT = 1;
-const CURRENT_COLOR = 0x1166cc;
+const CURRENT_COLOR = uiColors.accent;
 const LOCKED_ALPHA = 0.55;
 const ENDLESS_TEXT_Y = 214;
 const ENDLESS_BUTTON_Y = 230;

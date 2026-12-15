@@ -5,6 +5,7 @@ import { DailyChallengeEntry } from '../services/daily-challenge.service';
 import { GameService } from '../services/game.service';
 import { TranslationService } from '../services/translation.service';
 import { Popup } from './popup';
+import { uiColors } from '../style-constants';
 
 const POPUP_HEIGHT = 330;
 const CHALLENGE_START_Y = -60;
@@ -20,7 +21,7 @@ const WEEKLY_TITLE_Y = 70;
 const WEEKLY_RULE_Y = 88;
 const WEEKLY_BUTTON_Y = 102;
 const BACK_BUTTON_Y = 156;
-const WEEKLY_COLOR = 0x1166cc;
+const WEEKLY_COLOR = uiColors.accent;
 
 interface ChallengeRowContext {
   entry: DailyChallengeEntry;
@@ -59,7 +60,7 @@ export class DailyChallengesPopup extends Popup {
     if (completed) {
       const checkText = new Text({
         text: '✓',
-        style: { fontFamily: 'DefaultFont', fontSize: CHALLENGE_TITLE_SIZE, fill: 0x44ff44 },
+        style: { fontFamily: 'DefaultFont', fontSize: CHALLENGE_TITLE_SIZE, fill: uiColors.success },
       });
       checkText.anchor.set(ALIGN_RIGHT, THE_MIDDLE);
       checkText.x = CHALLENGE_STATUS_X;

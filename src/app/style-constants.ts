@@ -41,3 +41,27 @@ export const energyLabelStyle = new TextStyle({
   },
   align: 'center',
 });
+
+/** Sci-fi menu theme: dark glass panels with cyan edges, shared by every popup so all screens match the radio banner. */
+export const uiColors = {
+  white: 0xffffff,
+  text: 0xdce8ff,
+  muted: 0x8ea3c7,
+  accent: 0x3ad7ff,
+  gold: 0xffc94a,
+  success: 0x5ee08a,
+  danger: 0xff5a6a,
+  backdrop: 0x030612,
+  panelTop: 0x16223f,
+  panelBottom: 0x070b19,
+  header: 0x15315f,
+  buttonTop: 0x2b7fe3,
+  buttonBottom: 0x113a87,
+  buttonEdge: 0x8fe9ff,
+  primaryTop: 0xffc14a,
+  primaryBottom: 0xd9620f,
+  primaryEdge: 0xffe6a0,
+  tile: 0x1b2a4d,
+  tileSelected: 0x2c66c4,
+  tileDone: 0x1d6b4b,
+};

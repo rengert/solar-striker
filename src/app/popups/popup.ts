@@ -1,11 +1,19 @@
 import { ButtonContainer } from '@pixi/ui';
 import gsap from 'gsap/gsap-core';
-import { Container, NineSliceSprite, Sprite, Text, Texture } from 'pixi.js';
+import { Container, FillGradient, Graphics, GraphicsContext, Sprite, Text, Texture } from 'pixi.js';
 import { LabeledButton } from '../models/pixijs/labeled-button.model';
+import { uiColors } from '../style-constants';
 
+/* eslint-disable no-magic-numbers -- the panel and button artwork below is drawn from plain numbers */
 const PANEL_WIDTH = 265;
 const PANEL_TOP = -115;
-const PANEL_SLICE = { leftWidth: 12, rightWidth: 12, topHeight: 50, bottomHeight: 12 };
+const PANEL_RADIUS = 14;
+// the title sits centred in this band (title y = PANEL_TOP + HEADER_HEIGHT / 2)
+const HEADER_HEIGHT = 38;
+const CORNER_SIZE = 14;
+const CORNER_INSET = 5;
+const BACKDROP_ALPHA = 0.6;
+const BUTTON_RADIUS = 12;
 // same panel scale as the main menu, so buttons and text match on every screen
 const SCREEN_FILL = 0.8;
 const MAX_SCALE = 1.5;
@@ -15,6 +23,73 @@ const BUTTON_SLOT_STEP = 52;
 /** Shared button size for every screen, matching the main menu. */
 export const BUTTON_SIZE = { width: 160, height: 36, fontSize: 12 };
 const BUTTON_LABEL_PADDING = 16;
+const PRESSED_ALPHA = 0.75;
+
+function createVerticalGradient(top: number, bottom: number): FillGradient {
+  return new FillGradient({
+    type: 'linear',
+    start: { x: 0, y: 0 },
+    end: { x: 0, y: 1 },
+    colorStops: [{ offset: 0, color: top }, { offset: 1, color: bottom }],
+    textureSpace: 'local',
+  });
+}
+
+/** Dark glass panel: glow, gradient body, header band with accent line and gold corner brackets. */
+function drawPanel(height: number): GraphicsContext {
+  const x = -PANEL_WIDTH / 2;
+  const y = PANEL_TOP;
+  const right = x + PANEL_WIDTH;
+  const bottom = y + height;
+  const g = new GraphicsContext();
+  g.roundRect(x - 4, y - 4, PANEL_WIDTH + 8, height + 8, PANEL_RADIUS + 4).stroke({ color: uiColors.accent, width: 6, alpha: 0.12 });
+  g.roundRect(x, y, PANEL_WIDTH, height, PANEL_RADIUS).fill({ fill: createVerticalGradient(uiColors.panelTop, uiColors.panelBottom), alpha: 0.94 });
+  g.roundRect(x, y, PANEL_WIDTH, HEADER_HEIGHT, PANEL_RADIUS).fill(uiColors.header);
+  g.rect(x, y + HEADER_HEIGHT / 2, PANEL_WIDTH, HEADER_HEIGHT / 2).fill(uiColors.header);
+  g.roundRect(x + 3, y + 3, PANEL_WIDTH - 6, HEADER_HEIGHT / 2 - 3, PANEL_RADIUS - 3).fill({ color: 0xffffff, alpha: 0.06 });
+  g.rect(x, y + HEADER_HEIGHT, PANEL_WIDTH, 1.5).fill({ color: uiColors.accent, alpha: 0.5 });
+  g.rect(-50, y + HEADER_HEIGHT - 0.5, 100, 2.5).fill(uiColors.accent);
+  g.roundRect(x, y, PANEL_WIDTH, height, PANEL_RADIUS).stroke({ color: uiColors.accent, width: 1.5, alpha: 0.85 });
+  // HUD-style brackets in the four corners
+  const corners: [number, number, number, number][] = [[x, y, 1, 1], [right, y, -1, 1], [x, bottom, 1, -1], [right, bottom, -1, -1]];
+  for (const [cx, cy, dx, dy] of corners) {
+    const px = cx + dx * CORNER_INSET;
+    const py = cy + dy * CORNER_INSET;
+    g.moveTo(px, py + dy * CORNER_SIZE).lineTo(px, py).lineTo(px + dx * CORNER_SIZE, py);
+  }
+  g.stroke({ color: uiColors.gold, width: 2, alpha: 0.9 });
+  return g;
+}
+
+/** Button face in the native button size; addButton stretches it to BUTTON_SIZE like the old texture. */
+function drawButton(primary: boolean): GraphicsContext {
+  const { width, height } = BUTTON_TEXTURE;
+  const g = new GraphicsContext();
+  g.roundRect(0, 0, width, height, BUTTON_RADIUS).fill(
+    createVerticalGradient(primary ? uiColors.primaryTop : uiColors.buttonTop, primary ? uiColors.primaryBottom : uiColors.buttonBottom),
+  );
+  g.roundRect(4, 3, width - 8, height / 2 - 3, BUTTON_RADIUS - 3).fill({ color: 0xffffff, alpha: 0.14 });
+  g.roundRect(0, 0, width, height, BUTTON_RADIUS).stroke({ color: primary ? uiColors.primaryEdge : uiColors.buttonEdge, width: 2, alpha: 0.9 });
+  return g;
+}
+
+function drawButtonGlow(): GraphicsContext {
+  const { width, height } = BUTTON_TEXTURE;
+  return new GraphicsContext().roundRect(-3, -3, width + 6, height + 6, BUTTON_RADIUS + 3).stroke({ color: 0xffffff, width: 3, alpha: 0.7 });
+}
+/* eslint-enable no-magic-numbers */
+
+// popups are rebuilt on every open but never destroyed: sharing the drawn contexts keeps GPU buffers and gradients from piling up
+const sharedContexts = new Map<string, GraphicsContext>();
+
+function createShared(key: string, draw: () => GraphicsContext): Graphics {
+  let context = sharedContexts.get(key);
+  if (!context) {
+    context = draw();
+    sharedContexts.set(key, context);
+  }
+  return new Graphics(context);
+}
 
 export abstract class Popup extends Container {
   private readonly container: Container;
@@ -29,22 +104,15 @@ export abstract class Popup extends Container {
     // eslint-disable-next-line no-magic-numbers
     height = Math.max(height, 230);
 
-    this.background = Sprite.from(Texture.EMPTY);
-    this.background.tint = 0xffcc55;
+    this.background = Sprite.from(Texture.WHITE);
+    this.background.tint = uiColors.backdrop;
     this.background.eventMode = 'none';
     this.addChild(this.background);
 
     this.container = new Container();
     this.addChild(this.container);
     this.panelHeight = height;
-    // nine-slice keeps header and rounded corners intact at any height
-    const panel = new NineSliceSprite({ texture: Texture.from('popup'), ...PANEL_SLICE });
-    panel.width = PANEL_WIDTH;
-    panel.height = height;
-    // eslint-disable-next-line no-magic-numbers
-    panel.x = -PANEL_WIDTH / 2;
-    panel.y = PANEL_TOP;
-    this.container.addChild(panel);
+    this.container.addChild(createShared(`panel-${height}`, () => drawPanel(height)));
 
     this.addTitle(title);
   }
@@ -54,7 +122,7 @@ export abstract class Popup extends Container {
     gsap.killTweensOf(this.container.pivot);
     this.background.alpha = 0;
     this.container.pivot.y = -400;
-    gsap.to(this.background, { alpha: 0.8, duration: 0.2, ease: 'linear' });
+    gsap.to(this.background, { alpha: BACKDROP_ALPHA, duration: 0.2, ease: 'linear' });
     await gsap.to(this.container.pivot, { y: 0, duration: 0.3, ease: 'back.out' });
   }
 
@@ -91,7 +159,7 @@ export abstract class Popup extends Container {
       style: {
         fontFamily: 'DefaultFont',
         fontSize: appearance.size,
-        ...(appearance.fill === undefined ? {} : { fill: appearance.fill }),
+        fill: appearance.fill ?? uiColors.text,
       },
     });
     text.x = position.x ?? 0;
@@ -104,11 +172,16 @@ export abstract class Popup extends Container {
     return text;
   }
 
-  protected addButton(textContent: string, callback: () => void, index: number): LabeledButton {
+  /** primary: the warm gold button for the screen's main action (start, continue). */
+  protected addButton(textContent: string, callback: () => void, index: number, primary = false): LabeledButton {
     const size = BUTTON_SIZE;
-    const button = new ButtonContainer(Sprite.from(Texture.from('button')));
-    button.width = size.width;
-    button.height = size.height;
+    const face = new Container();
+    const glow = face.addChild(createShared('button-glow', drawButtonGlow));
+    glow.visible = false;
+    face.addChild(createShared(`button-${primary}`, () => drawButton(primary)));
+    const button = new ButtonContainer(face);
+    // scale, not width/height: the glow and stroke would otherwise count into the measured size
+    button.scale.set(size.width / BUTTON_TEXTURE.width, size.height / BUTTON_TEXTURE.height);
     // eslint-disable-next-line no-magic-numbers
     button.x = -size.width / 2;
     // centre the button in its slot so layouts built on the texture height keep their spacing
@@ -120,15 +193,30 @@ export abstract class Popup extends Container {
       style: {
         fontFamily: 'DefaultFont',
         fontSize: size.fontSize,
+        fill: 0xffffff,
+        // eslint-disable-next-line no-magic-numbers
+        dropShadow: { color: 0x000000, alpha: 0.5, blur: 0, distance: 1.5, angle: Math.PI / 2 },
       },
     });
     // eslint-disable-next-line no-magic-numbers
     label.anchor.set(0.5, 0.5);
-    label.x = 100;
-    label.y = 22;
+    // eslint-disable-next-line no-magic-numbers
+    label.x = BUTTON_TEXTURE.width / 2;
+    // eslint-disable-next-line no-magic-numbers
+    label.y = BUTTON_TEXTURE.height / 2 + 1;
     button.addChild(label);
     Popup.fitLabel({ button, label });
     button.onPress.connect(callback);
+    // hover glow and a dimmed press, so every button answers the pointer
+    button.onHover.connect(() => (glow.visible = true));
+    button.onOut.connect(() => (glow.visible = false));
+    button.onDown.connect(() => (face.alpha = PRESSED_ALPHA));
+    // touch fires no out event, so the glow also ends with the tap
+    button.onUp.connect(() => {
+      face.alpha = 1;
+      glow.visible = false;
+    });
+    button.onUpOut.connect(() => (face.alpha = 1));
     this.container.addChild(button);
     return { button, label };
   }
@@ -155,8 +243,11 @@ export abstract class Popup extends Container {
       text,
       style: {
         fontFamily: 'DefaultFont',
-        fontSize: 14,
+        fontSize: 15,
         fill: 0xffffff,
+        letterSpacing: 2,
+        // eslint-disable-next-line no-magic-numbers
+        dropShadow: { color: uiColors.accent, alpha: 0.9, blur: 6, distance: 0 },
       },
     });
     this.titleLabel.x = 0;

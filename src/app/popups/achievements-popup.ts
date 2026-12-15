@@ -2,6 +2,7 @@ import { AchievementDefinition, ACHIEVEMENTS, AchievementState } from '../models
 import { GameService } from '../services/game.service';
 import { TranslationService } from '../services/translation.service';
 import { Popup } from './popup';
+import { uiColors } from '../style-constants';
 
 const ACHIEVEMENT_POPUP_HEIGHT = 445;
 const ACHIEVEMENT_ROW_SPACING = 23;
@@ -13,7 +14,7 @@ const ALIGN_LEFT = 0;
 const ALIGN_RIGHT = 1;
 const ACHIEVEMENT_LABEL_SIZE = 10;
 const DESCRIPTION_LABEL_SIZE = 8;
-const DESCRIPTION_COLOR = 0x444444;
+const DESCRIPTION_COLOR = uiColors.muted;
 const LOCKED_ALPHA = 0.55;
 const CLOSE_BUTTON_INDEX = 6.5;
 const PROGRESS_LABEL_SIZE = 9;

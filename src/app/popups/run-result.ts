@@ -3,6 +3,7 @@ import { Container, Graphics, Text } from 'pixi.js';
 import { getEntryMode, RunResult } from '../models/highscore.model';
 import { TranslationService } from '../services/translation.service';
 import { LabeledButton } from '../models/pixijs/labeled-button.model';
+import { uiColors } from '../style-constants';
 
 /** Public game link; the app runs from capacitor://localhost, so location.href would not help anyone. */
 const GAME_URL = 'https://rengert.github.io/solar-striker/';
@@ -36,9 +37,9 @@ export function handleShare(button: LabeledButton, run: RunResult | undefined, t
   void shareRun(run, translation).then((outcome) => (button.label.text = translation.getTranslation(labels[outcome])));
 }
 
-const TEXT_COLOR = 0x3c2f1e;
-const RECORD_COLOR = 0xe06000;
-const HIGHLIGHT_COLOR = 0x1a8fd6;
+const TEXT_COLOR = uiColors.text;
+const RECORD_COLOR = uiColors.gold;
+const HIGHLIGHT_COLOR = uiColors.accent;
 // eslint-disable-next-line no-magic-numbers
 const CONFETTI_COLORS = [0xffcc00, 0xff5577, 0x33bbff, 0x66dd55, 0xaa66ff];
 const CONFETTI_COUNT = 40;
