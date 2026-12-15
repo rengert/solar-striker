@@ -33,11 +33,12 @@
       position: fixed; inset: 0; z-index: 10;
       display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px;
       background: radial-gradient(ellipse at center, #10183a 0%, #000 70%);
-      color: #ffd23f; font: bold 28px/1.2 system-ui, sans-serif; letter-spacing: 4px;
+      color: #dce8ff; font: bold 28px/1.2 system-ui, sans-serif; letter-spacing: 6px;
+      text-shadow: 0 0 12px #3ad7ff, 0 0 2px #3ad7ff;
     }
     #boot-loader::after {
       content: ""; width: 36px; height: 36px; border-radius: 50%;
-      border: 4px solid #ffd23f33; border-top-color: #ffd23f;
+      border: 4px solid #3ad7ff33; border-top-color: #3ad7ff;
       animation: boot-spin .8s linear infinite;
     }
     @keyframes boot-spin { to { transform: rotate(360deg); } }
@@ -54,5 +55,5 @@
   <div id="boot-loader" role="status" aria-label="Loading" onclick="if (this.classList.contains('boot-failed')) location.reload()">SOLAR STRIKER</div>
   <app-root></app-root>
   <noscript style="color:#fff;font-family:sans-serif;text-align:center;display:block;padding:2em">Solar Striker braucht JavaScript. Bitte aktiviere es in deinem Browser.</noscript>
-<link rel="modulepreload" href="chunk-DMAWJU-B.js"><link rel="modulepreload" href="chunk-CHQIWXVB.js"><link rel="modulepreload" href="chunk-B-w-QiBT.js"><link rel="modulepreload" href="chunk-CXD44w-C.js"><link rel="modulepreload" href="chunk-I4qyQfD8.js"><link rel="modulepreload" href="chunk-xuSKOX3u.js"><link rel="modulepreload" href="chunk-CQWhq3W0.js"><script src="polyfills-PJGX3BAA.js" type="module"></script><script src="main-LK4J4ZX3.js" type="module"></script><script>document.querySelectorAll('link[data-beasties-media]').forEach(function(l){l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})</script></body>
+<link rel="modulepreload" href="chunk-DMAWJU-B.js"><link rel="modulepreload" href="chunk-CHQIWXVB.js"><link rel="modulepreload" href="chunk-B-w-QiBT.js"><link rel="modulepreload" href="chunk-CXD44w-C.js"><link rel="modulepreload" href="chunk-I4qyQfD8.js"><link rel="modulepreload" href="chunk-xuSKOX3u.js"><link rel="modulepreload" href="chunk-CQWhq3W0.js"><script src="polyfills-PJGX3BAA.js" type="module"></script><script src="main-GUUACSCW.js" type="module"></script><script>document.querySelectorAll('link[data-beasties-media]').forEach(function(l){l.media=l.getAttribute('data-beasties-media');l.removeAttribute('data-beasties-media')})</script></body>
 </html>
