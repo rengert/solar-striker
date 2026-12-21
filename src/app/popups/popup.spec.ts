@@ -11,6 +11,17 @@ class TestPopup extends Popup {
   }
 }
 
+class GridPopup extends Popup {
+  readonly left: LabeledButton;
+  readonly right: LabeledButton;
+
+  constructor() {
+    super('Grid');
+    this.left = this.addGridButton('A very long label that must shrink', () => undefined, { index: 0, column: 0, columns: 2 });
+    this.right = this.addGridButton('B', () => undefined, { index: 0, column: 1, columns: 2 });
+  }
+}
+
 function getPanel(popup: Popup): Graphics {
   return (popup.children[1] as Container).children[0] as Graphics;
 }
@@ -34,5 +45,15 @@ describe('Popup', () => {
     expect(glow.visible).toBeTrue();
     button.onUp.emit();
     expect(glow.visible).toBeFalse();
+  });
+
+  it('puts grid buttons side by side without overlap and fits their labels', () => {
+    const { left, right } = new GridPopup();
+    const leftBounds = left.button.getLocalBounds();
+    const leftWidth = leftBounds.width * left.button.scale.x;
+
+    expect(left.button.y).toBe(right.button.y);
+    expect(left.button.x + leftWidth).toBeLessThan(right.button.x);
+    expect(left.label.width * left.button.scale.x).toBeLessThan(leftWidth);
   });
 });
