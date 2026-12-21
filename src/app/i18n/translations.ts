@@ -173,8 +173,8 @@ const baseTranslation = {
   'victory.subtitle': 'Du hast alle {{total}} Level geschafft!',
   'victory.message': 'Du bist ein wahrer Raumheld.\nDer Kosmos gehört dir!',
   // Achievements UI
-  'achievements.title': 'Errungenschaften',
-  'achievements.unlocked': 'Errungenschaft freigeschaltet!',
+  'achievements.title': 'Erfolge',
+  'achievements.unlocked': 'Erfolg freigeschaltet!',
   'achievements.progress': '{{current}} / {{total}}',
   'achievement.reward': '+{{reward}} Münzen',
   // Achievement titles
