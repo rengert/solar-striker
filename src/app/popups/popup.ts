@@ -22,6 +22,16 @@ const BUTTON_TEXTURE = { width: 190, height: 49 };
 const BUTTON_SLOT_STEP = 52;
 /** Shared button size for every screen, matching the main menu. */
 export const BUTTON_SIZE = { width: 160, height: 36, fontSize: 12 };
+// grid rows (addGridButton) span this width, so two or three buttons share one row
+const GRID_WIDTH = 236;
+const GRID_GAP = 8;
+
+/** Slot row as in addButton; column counts from 0 among `columns` (default: one button over the full row). */
+export interface GridCell {
+  index: number;
+  column?: number;
+  columns?: number;
+}
 const BUTTON_LABEL_PADDING = 16;
 const PRESSED_ALPHA = 0.75;
 
@@ -62,8 +72,8 @@ function drawPanel(height: number): GraphicsContext {
 }
 
 /** Button face in the native button size; addButton stretches it to BUTTON_SIZE like the old texture. */
-function drawButton(primary: boolean): GraphicsContext {
-  const { width, height } = BUTTON_TEXTURE;
+function drawButton(primary: boolean, width: number): GraphicsContext {
+  const { height } = BUTTON_TEXTURE;
   const g = new GraphicsContext();
   g.roundRect(0, 0, width, height, BUTTON_RADIUS).fill(
     createVerticalGradient(primary ? uiColors.primaryTop : uiColors.buttonTop, primary ? uiColors.primaryBottom : uiColors.buttonBottom),
@@ -73,14 +83,16 @@ function drawButton(primary: boolean): GraphicsContext {
   return g;
 }
 
-function drawButtonGlow(): GraphicsContext {
-  const { width, height } = BUTTON_TEXTURE;
+function drawButtonGlow(width: number): GraphicsContext {
+  const { height } = BUTTON_TEXTURE;
   return new GraphicsContext().roundRect(-3, -3, width + 6, height + 6, BUTTON_RADIUS + 3).stroke({ color: 0xffffff, width: 3, alpha: 0.7 });
 }
 /* eslint-enable no-magic-numbers */
 
 // popups are rebuilt on every open but never destroyed: sharing the drawn contexts keeps GPU buffers and gradients from piling up
 const sharedContexts = new Map<string, GraphicsContext>();
+// unscaled face width of each button, so fitLabel knows how wide a grid button is
+const faceWidths = new WeakMap<ButtonContainer, number>();
 
 function createShared(key: string, draw: () => GraphicsContext): Graphics {
   let context = sharedContexts.get(key);
@@ -174,16 +186,39 @@ export abstract class Popup extends Container {
 
   /** primary: the warm gold button for the screen's main action (start, continue). */
   protected addButton(textContent: string, callback: () => void, index: number, primary = false): LabeledButton {
-    const size = BUTTON_SIZE;
-    const face = new Container();
-    const glow = face.addChild(createShared('button-glow', drawButtonGlow));
-    glow.visible = false;
-    face.addChild(createShared(`button-${primary}`, () => drawButton(primary)));
-    const button = new ButtonContainer(face);
-    // scale, not width/height: the glow and stroke would otherwise count into the measured size
-    button.scale.set(size.width / BUTTON_TEXTURE.width, size.height / BUTTON_TEXTURE.height);
+    return this.createButton(textContent, callback, index, { primary, width: BUTTON_SIZE.width });
+  }
+
+  /** A button in one of `columns` equal columns of the row at slot `index` (same slots as addButton). */
+  protected addGridButton(textContent: string, callback: () => void, cell: GridCell, primary = false): LabeledButton {
+    const { index, column = 0, columns = 1 } = cell;
+    const width = (GRID_WIDTH - (columns - 1) * GRID_GAP) / columns;
+    const elements = this.createButton(textContent, callback, index, { primary, width });
     // eslint-disable-next-line no-magic-numbers
-    button.x = -size.width / 2;
+    elements.button.x = -GRID_WIDTH / 2 + column * (width + GRID_GAP);
+    return elements;
+  }
+
+  private createButton(
+    textContent: string,
+    callback: () => void,
+    index: number,
+    { primary, width }: { primary: boolean; width: number },
+  ): LabeledButton {
+    const size = BUTTON_SIZE;
+    const scaleX = size.width / BUTTON_TEXTURE.width;
+    // drawn wider instead of stretched, so corners and edges look the same on every button width
+    const faceWidth = Math.round(width / scaleX);
+    const face = new Container();
+    const glow = face.addChild(createShared(`button-glow-${faceWidth}`, () => drawButtonGlow(faceWidth)));
+    glow.visible = false;
+    face.addChild(createShared(`button-${primary}-${faceWidth}`, () => drawButton(primary, faceWidth)));
+    const button = new ButtonContainer(face);
+    faceWidths.set(button, faceWidth);
+    // scale, not width/height: the glow and stroke would otherwise count into the measured size
+    button.scale.set(scaleX, size.height / BUTTON_TEXTURE.height);
+    // eslint-disable-next-line no-magic-numbers
+    button.x = -width / 2;
     // centre the button in its slot so layouts built on the texture height keep their spacing
     // eslint-disable-next-line no-magic-numbers
     button.y = -70 + index * BUTTON_SLOT_STEP + (BUTTON_TEXTURE.height - size.height) / 2;
@@ -201,7 +236,7 @@ export abstract class Popup extends Container {
     // eslint-disable-next-line no-magic-numbers
     label.anchor.set(0.5, 0.5);
     // eslint-disable-next-line no-magic-numbers
-    label.x = BUTTON_TEXTURE.width / 2;
+    label.x = faceWidth / 2;
     // eslint-disable-next-line no-magic-numbers
     label.y = BUTTON_TEXTURE.height / 2 + 1;
     button.addChild(label);
@@ -224,7 +259,7 @@ export abstract class Popup extends Container {
   /** Undo the button's stretch on its label and shrink the text until it fits inside the button. */
   protected static fitLabel({ button, label }: LabeledButton): void {
     // the button texture is BUTTON_TEXTURE.width wide, so its on-screen width follows from the scale
-    const buttonWidth = BUTTON_TEXTURE.width * button.scale.x;
+    const buttonWidth = (faceWidths.get(button) ?? BUTTON_TEXTURE.width) * button.scale.x;
     label.scale.set(1);
     const fit = label.width > 0 ? Math.min(1, (buttonWidth - BUTTON_LABEL_PADDING) / label.width) : 1;
     label.scale.set(fit / button.scale.x, fit / button.scale.y);

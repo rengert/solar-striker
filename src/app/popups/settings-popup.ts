@@ -6,9 +6,13 @@ import { TranslationService } from '../services/translation.service';
 import { Popup } from './popup';
 import { uiColors } from '../style-constants';
 
-const POPUP_HEIGHT = 661;
+// panel height without rows, plus one slot per row (same slots as Popup.addButton)
+const POPUP_BASE_HEIGHT = 63;
 const BUTTON_SLOT_HEIGHT = 52;
-const BUTTON_INDEX_OFFSET = 0.5;
+const BASE_ROW_COUNT = 6;
+const TWO_COLUMNS = 2;
+// every language in its own name, so a player can find theirs whatever is selected
+const LANGUAGE_NAMES: Record<SupportedLanguage, string> = { de: 'Deutsch', en: 'English', fr: 'Français' };
 const BUTTON_DISABLED_ALPHA = 0.7;
 const RESET_ARMED_COLOR = 0xff8a95;
 
@@ -40,36 +44,43 @@ export class SettingsPopup extends Popup {
     private readonly translation: TranslationService,
   ) {
     const fullscreen = canToggleFullscreen();
-    super(translation.getTranslation('settings.title'), POPUP_HEIGHT + (fullscreen ? BUTTON_SLOT_HEIGHT : 0));
+    const rows = BASE_ROW_COUNT + (fullscreen ? 1 : 0);
+    super(translation.getTranslation('settings.title'), POPUP_BASE_HEIGHT + rows * BUTTON_SLOT_HEIGHT);
 
-    SUPPORTED_LANGUAGES.forEach((language, index) => {
-      this.createLanguageButton(language, index + BUTTON_INDEX_OFFSET);
+    // one row each: languages, sound + music, effects + auto-fire, (full screen), save codes, reset, back
+    let index = 0;
+    SUPPORTED_LANGUAGES.forEach((language, column) => {
+      const button = this.addGridButton(
+        LANGUAGE_NAMES[language],
+        () => this.handleLanguageSelection(language),
+        { index, column, columns: SUPPORTED_LANGUAGES.length },
+      );
+      this.languageButtons.set(language, button);
     });
-
-    let index = BUTTON_INDEX_OFFSET + SUPPORTED_LANGUAGES.length;
-    this.soundButton = this.addButton('', () => this.toggleSound(), index++);
-    this.musicButton = this.addButton('', () => this.toggleMusic(), index++);
-    this.effectsButton = this.addButton('', () => this.toggleEffects(), index++);
+    index++;
+    this.soundButton = this.addGridButton('', () => this.toggleSound(), { index, column: 0, columns: TWO_COLUMNS });
+    this.musicButton = this.addGridButton('', () => this.toggleMusic(), { index: index++, column: 1, columns: TWO_COLUMNS });
+    this.effectsButton = this.addGridButton('', () => this.toggleEffects(), { index, column: 0, columns: TWO_COLUMNS });
+    this.alwaysFireButton = this.addGridButton('', () => this.toggleAlwaysFire(), { index: index++, column: 1, columns: TWO_COLUMNS });
     if (fullscreen) {
-      this.fullscreenButton = this.addButton('', () => void this.toggleFullscreen(), index++);
+      this.fullscreenButton = this.addGridButton('', () => void this.toggleFullscreen(), { index: index++ });
       // Esc or the browser's own controls also leave full screen
       document.addEventListener('fullscreenchange', () => this.updateContentLanguage(), {
         signal: this.fullscreenListener.signal,
       });
     }
-    this.alwaysFireButton = this.addButton('', () => this.toggleAlwaysFire(), index++);
-    this.exportButton = this.addButton('', () => void this.handleExport(), index++);
-    this.importButton = this.addButton('', () => void this.handleImport(), index++);
-    this.resetButton = this.addButton('', () => this.handleReset(), index++);
+    this.exportButton = this.addGridButton('', () => void this.handleExport(), { index, column: 0, columns: TWO_COLUMNS });
+    this.importButton = this.addGridButton('', () => void this.handleImport(), { index: index++, column: 1, columns: TWO_COLUMNS });
+    this.resetButton = this.addGridButton('', () => this.handleReset(), { index: index++ });
 
-    this.backButton = this.addButton(
+    this.backButton = this.addGridButton(
       this.translation.getTranslation('common.back'),
       // opened from the pause menu while playing, otherwise from the main menu
       () =>
         this.gameService.paused()
           ? this.gameService.openPause(this)
           : this.gameService.openNavigation(this),
-      index,
+      { index },
     );
 
     // on failure handleExport simply builds the code again in the tap
@@ -155,15 +166,6 @@ export class SettingsPopup extends Popup {
     void this.gameService.resetProgress(this);
   }
 
-  private createLanguageButton(language: SupportedLanguage, index: number): void {
-    const button = this.addButton(
-      this.translation.getTranslation(this.getLanguageKey(language)),
-      () => this.handleLanguageSelection(language),
-      index,
-    );
-    this.languageButtons.set(language, button);
-  }
-
   private handleLanguageSelection(language: SupportedLanguage): void {
     if (this.translation.currentLanguage === language) {
       return;
@@ -175,11 +177,6 @@ export class SettingsPopup extends Popup {
 
   private updateContentLanguage(): void {
     this.updateTitle(this.translation.getTranslation('settings.title'));
-
-    for (const [language, elements] of this.languageButtons) {
-      elements.label.text = this.translation.getTranslation(this.getLanguageKey(language));
-      Popup.fitLabel(elements);
-    }
 
     this.soundButton.label.text = this.translation.getTranslation(
       this.gameService.sound.muted ? 'settings.soundOff' : 'settings.soundOn',
@@ -225,9 +222,5 @@ export class SettingsPopup extends Popup {
       button.enabled = !isActive;
       button.alpha = isActive ? BUTTON_DISABLED_ALPHA : 1;
     }
-  }
-
-  private getLanguageKey(language: SupportedLanguage): TranslationKey {
-    return `settings.language.${language}` as TranslationKey;
   }
 }
