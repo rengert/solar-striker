@@ -1,1 +1,0 @@
-import{i as D}from"./chunk-DMAWJU-B.js";import{a as C}from"./main-GUUACSCW.js";var o=class extends C{show(i){return D(this,null,function*(){})}hide(i){return D(this,null,function*(){})}};export{o as SplashScreenWeb};
